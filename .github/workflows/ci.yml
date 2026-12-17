@@ -17,6 +17,11 @@ on:
         options:
           - 'false'
           - 'true'
+      publicar_imagen:
+        description: 'Publicar imagen en GHCR'
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -285,7 +290,7 @@ jobs:
 
   comprobar_imagen:
     name: Comprobar imagen Docker
-    needs: [validar_iac, probar_app]
+    needs: [validar_iac, tests_y_artefacto]
     runs-on: ubuntu-latest
 
     steps:
@@ -337,6 +342,24 @@ jobs:
             and .entorno == "test"
             and .version == $version' \
             /tmp/respuesta.json
+
+          LIMITE_ESPERADO=$(python3 -c "from app.main import LIMITE_PEDIDOS_PREDETERMINADO; print(LIMITE_PEDIDOS_PREDETERMINADO)")
+
+          STATUS_LIMITE=$(curl -sS --max-time 5 \
+            -o /tmp/respuesta_limite.json \
+            -w '%{http_code}' \
+            http://127.0.0.1:8080/pedidos/limite)
+
+          test "$STATUS_LIMITE" = "200"
+
+          cat /tmp/respuesta_limite.json
+
+          jq -e --arg version "$VERSION" --argjson limite "$LIMITE_ESPERADO" \
+            '.aplicacion == "portal-pedidos"
+            and .entorno == "test"
+            and .version == $version
+            and .limite_pedidos == $limite' \
+            /tmp/respuesta_limite.json
 
       - name: Exportar imagen comprobada
         shell: bash

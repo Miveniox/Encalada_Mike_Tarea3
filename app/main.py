@@ -3,6 +3,8 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 APP_VERSION = "1.0"
+LIMITE_PEDIDOS_PREDETERMINADO = 10
+
 
 def estado_por_tiempo(milisegundos):
     """Decide si el tiempo de respuesta es aceptable para este ejemplo."""
@@ -16,8 +18,34 @@ def modo_mantenimiento_activo():
     return os.environ.get("MAINTENANCE_MODE", "").strip().lower() == "true"
 
 
+def obtener_limite_pedidos():
+    """Devuelve el límite de pedidos desde LIMITE_PEDIDOS o el valor predeterminado."""
+    valor = os.environ.get("LIMITE_PEDIDOS", "").strip()
+    if valor:
+        return int(valor)
+    return LIMITE_PEDIDOS_PREDETERMINADO
+
+
 class Manejador(BaseHTTPRequestHandler):
+    def _enviar_json(self, codigo_http, respuesta):
+        datos = json.dumps(respuesta).encode("utf-8")
+        self.send_response(codigo_http)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(datos)))
+        self.end_headers()
+        self.wfile.write(datos)
+
     def do_GET(self):
+        if self.path == "/pedidos/limite":
+            respuesta = {
+                "aplicacion": "portal-pedidos",
+                "version": APP_VERSION,
+                "entorno": os.environ.get("APP_ENV", "local"),
+                "limite_pedidos": obtener_limite_pedidos(),
+            }
+            self._enviar_json(200, respuesta)
+            return
+
         if self.path not in ("/", "/salud"):
             self.send_error(404, "Ruta no encontrada")
             return
@@ -30,12 +58,7 @@ class Manejador(BaseHTTPRequestHandler):
             "version": APP_VERSION,
             "entorno": os.environ.get("APP_ENV", "local")
         }
-        datos = json.dumps(respuesta).encode("utf-8")
-        self.send_response(codigo_http)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(datos)))
-        self.end_headers()
-        self.wfile.write(datos)
+        self._enviar_json(codigo_http, respuesta)
 
 
 if __name__ == "__main__":
