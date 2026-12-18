@@ -2,8 +2,8 @@
 import json
 import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
-APP_VERSION = "2.0"
-LIMITE_PEDIDOS_PREDETERMINADO = 20
+APP_VERSION = "1.0"
+LIMITE_PEDIDOS_PREDETERMINADO = 10
 
 
 def estado_por_tiempo(milisegundos):
