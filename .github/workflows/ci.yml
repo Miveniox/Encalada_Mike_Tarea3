@@ -248,7 +248,7 @@ jobs:
 
   preparar_artefacto:
     name: Preparar artefacto de entrega
-    needs: [validar_iac, tests_y_artefacto]
+    needs: [validar_iac, entrega]
     runs-on: ubuntu-latest
 
     steps:
@@ -290,7 +290,7 @@ jobs:
 
   comprobar_imagen:
     name: Comprobar imagen Docker
-    needs: [validar_iac, tests_y_artefacto]
+    needs: [validar_iac, entrega]
     runs-on: ubuntu-latest
 
     steps:
