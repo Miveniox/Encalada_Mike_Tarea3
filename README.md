@@ -1,39 +1,27 @@
-# Semana 2 — Tarea: Pipeline de integración y entrega continua verificable
+# Semana 3 — S3- Tarea: Imagen de contenedor y despliegue controlado
 
-## Aplicación web Python y variable `MAINTENANCE_MODE`
+## Imágenes publicadas en GHCR
 
-### Tabla de respuestas HTTP de `/salud`
+El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) construye y valida la imagen en `comprobar_imagen` (probando `/salud` y `/pedidos/limite`), la exporta sin reconstruirla y la publica en GHCR en `publicar_imagen` identificada por su digest `sha256`:
 
-| Configuración `MAINTENANCE_MODE` | Código HTTP | Estado JSON (`estado`) |
+| Versión | Etiqueta | Digest SHA256 |
 | --- | --- | --- |
-| `false` | `200` | `activo` |
-| No definida | `200` | `activo` |
-| `true` | `503` | `mantenimiento` |
+| `1.0` | `ghcr.io/miveniox/encalada_mike_tarea3:stable-1.0-b36eb6a747e2-50205611179-1` | `ghcr.io/miveniox/encalada_mike_tarea3@sha256:44b108307e232988e7af073bac530161b3016eee27092a9307413c628937163a` |
+| `2.0` | `ghcr.io/miveniox/encalada_mike_tarea3:stable-2.0-c8d60fff3cc3-50205951076-1` | `ghcr.io/miveniox/encalada_mike_tarea3@sha256:13d3de65b329d80b2afd90bc4a1878548cb44fbea45c40aff272ac59cc1ffd52` |
+
+## Resultados antes y después de la recuperación
+
+Se ejecutaron simultáneamente los contenedores `portal-dev` (puerto `8081`) y `portal-test` (puerto `8082`) a partir de los digests publicados en GHCR, recuperando únicamente `test` a `v1.0` sin reconstruir la imagen ni modificar `dev`:
+
+| Escenario | Desarrollo (`dev`, puerto `8081`) | Pruebas (`test`, puerto `8082`) |
+| --- | --- | --- |
+| **Inicial** | `v2.0` — `5` pedidos configurados (`LIMITE_PEDIDOS=5`) | `v2.0` — `20` pedidos predeterminados |
+| **Recuperación** | `v2.0` — `5` pedidos configurados (`LIMITE_PEDIDOS=5`) | `v1.0` — `10` pedidos predeterminados |
 
 
+## Enlaces a las ejecuciones de publicación en GitHub Actions
 
-## Pipeline CI/CD en GitHub Actions (`.github/workflows/ci.yml`)
+- **Publicación versión `1.0`:** `https://github.com/Miveniox/Encalada_Mike_Tarea3/actions/runs/50205611179`
+- **Publicación versión `2.0`:** `https://github.com/Miveniox/Encalada_Mike_Tarea3/actions/runs/50205951076`
 
-Además de la validación de infraestructura Bicep (`validar_iac`) y el consolidado final (`preparar_artefacto`), el workflow incorpora un disparador `workflow_dispatch` con el parámetro `maintenance_mode` (`false` / `true`) y dos jobs específicos para la aplicación Python:
-
-1. **Job 1 — `tests_y_artefacto` (Tests y artefacto)**:
-   - Descarga el repositorio y configura Python 3.12.
-   - Instala dependencias si existe `requirements.txt`.
-   - Verifica la sintaxis (`compileall`) y ejecuta la suite completa de pruebas (`unittest`).
-   - Empaqueta la aplicación comprobada (`app/main.py`, `app/__init__.py`) en `portal-pedidos.tgz` junto con `commit.txt` y `SHA256SUMS`, publicando el artefacto `aplicacion-validada`.
-2. **Job 2 — `entrega` (Entrega)**:
-   - Depende de `tests_y_artefacto` y descarga exactamente el artefacto `aplicacion-validada` sin volver a compilar ni reempaquetar la aplicación.
-   - Verifica la integridad (`SHA256SUMS`), extrae `portal-pedidos.tgz` y levanta el servidor usando el valor seleccionado en `inputs.maintenance_mode`.
-   - Consulta `GET /salud`: aprueba únicamente si recibe HTTP `200` con `"estado": "activo"` y falla explícitamente si recibe HTTP `503` o `"estado": "mantenimiento"`.
-
-## ¿Por qué las pruebas unitarias pasan mientras la comprobación de entrega falla?
-
-Las pruebas unitarias aíslan y configuran independientemente `MAINTENANCE_MODE` en cada caso (false, no definida y true), validando que la aplicación se comporte correctamente en los tres escenarios. Por eso el Job 1 (`tests_y_artefacto`) pasa siempre, sin importar el parámetro elegido en `workflow_dispatch`.
-
-En cambio, el Job 2 (`entrega`) simula la verificación de disponibilidad previa a una entrega real aplicando el `MAINTENANCE_MODE` seleccionado en el despliegue. Si se ejecuta con `maintenance_mode=true`, la aplicación responde correctamente según su lógica (`503` / `mantenimiento`), pero falla en la validación del despliegue porque el servicio no está operativo, solo se valida correctamente cuando el servicio está operativo (`200` / `activo`).
-
-## Evidencias de ejecución en GitHub Actions
-
-- **Ejecución 1 (`maintenance_mode = false`, pipeline exitoso):** `https://github.com/Miveniox/Encalada_Mike_Tarea2/actions/runs/49708697443`
-- **Ejecución 2 (`maintenance_mode = true`, pruebas unitarias exitosas y entrega fallida):** `https://github.com/Miveniox/Encalada_Mike_Tarea2/actions/runs/49709121153`
-
+---
